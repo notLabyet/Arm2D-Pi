@@ -22,11 +22,26 @@ def contact(images,nx,scale=1):
         im.paste(f,(i%nx*240,i//nx*240))
     return im.resize((im.width*scale,im.height*scale),Image.Resampling.NEAREST)
 
+def movie(seq,name,pal):
+    out=[f.quantize(palette=pal,dither=Image.Dither.NONE) for f in seq]
+    out[0].save(OUT/(name+'.gif'),save_all=True,append_images=out[1:],
+                duration=40,loop=0,disposal=1,optimize=False)
+
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
     ap.add_argument('--quick',action='store_true')
+    ap.add_argument('--sunlight',action='store_true',help='render only the six-second turn past the sun')
+    ap.add_argument('--exe',type=Path,default=EXE,help='use a separately built host renderer')
     args=ap.parse_args()
+    EXE=args.exe.resolve()
     OUT.mkdir(exist_ok=True)
+    if args.sunlight:
+        turn=frames(150,40,8,int(not args.quick))
+        contact([turn[i] for i in (30,55,68,77,91,104)],3,2).save(OUT/'sunlight.png')
+        if not args.quick:
+            sample=contact(turn[::6],5)
+            movie(turn,'sunlight',sample.quantize(256,method=Image.Quantize.MEDIANCUT))
+        sys.exit(0)
     data=frames(301,40,1,int(not args.quick))
     contact([data[i] for i in (0,14,30,41,57,71,89,106,120,133,170,200,217,235,250,280)],4).save(OUT/'maneuvers.png')
     contact([data[14],data[70],data[107],data[132]],2,2).save(OUT/'detail.png')
@@ -61,6 +76,4 @@ if __name__=='__main__':
         for seq,name in [(data,'intercept'),(fight,'counterattack'),
                          (decoys[34:],'flares'),(close,'fighters'),
                          (damage[125:206]+damage[304:],'damage')]:
-            out=[f.quantize(palette=pal,dither=Image.Dither.NONE) for f in seq]
-            out[0].save(OUT/(name+'.gif'),save_all=True,append_images=out[1:],
-                        duration=40,loop=0,disposal=1,optimize=False)
+            movie(seq,name,pal)

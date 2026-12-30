@@ -170,6 +170,50 @@ static const uint16_t *rear_view(void)
     return mirror;
 }
 
+static void draw_meshes(thd_tile_t *a,thd_tile_t *b)
+{
+    thd_draw_band(&mesh,a,b);
+    for (int i=0;i<FOES;i++)
+        if (opponents[i].face_count) thd_draw_band(opponents+i,a,b);
+}
+
+/* Test the solar disc against both depth samples before releasing either
+ * worker. Reuse the band scratch so visibility is independent of draw order. */
+static int sunlight_coverage(int x,int y)
+{
+    int left=clamp(x-4,0,FLIGHT_WIDTH),right=clamp(x+4,0,FLIGHT_WIDTH);
+    int top=clamp(y-4,0,FLIGHT_HEIGHT),bottom=clamp(y+4,0,FLIGHT_HEIGHT);
+    int w=right-left,blocked=0;
+    if (!w) return 0;
+    while (top<bottom) {
+        int h=clamp(FLIGHT_ROWS-top%FLIGHT_ROWS,1,bottom-top);
+        thd_tile_t a={scratch.samples.rgb[0],scratch.samples.z[0],left,top,w,h,w},b=a;
+        b.rgb=scratch.samples.rgb[1];
+        b.z=scratch.samples.z[1];
+        memset(a.z,0,2*w*h);
+        memset(b.z,0,2*w*h);
+        draw_meshes(&a,&b);
+        for (int i=0;i<w*h;i++) blocked+=(a.z[i]!=0)+(b.z[i]!=0);
+        top+=h;
+    }
+    return blocked; /* 0..128 samples */
+}
+
+static lens_source_t sunlight(void)
+{
+    /* The sun in sky.py is centred in texel (106,92), 2048 texels per turn.
+     * Use the camera axes only. A light at infinity has no parallax. */
+    vec_t s=local(sim.cam,attitude(106*8+4,92*8+4,0).f);
+    if (s.z<ONE*3/4) return (lens_source_t){0};
+    int dx=s.x*(FOCAL*2)/s.z,dy=-s.y*(FOCAL*2)/s.z;
+    int dist=abs(dx)>abs(dy)?abs(dx):abs(dy);
+    int edge=clamp((264-dist)*6,0,256);
+    int gain=(edge*(256-((dx*dx+dy*dy)>>8)))>>8;
+    if (gain<4) return (lens_source_t){0};
+    int blocked=sunlight_coverage(CX+(dx>>1),CY+(dy>>1));
+    return (lens_source_t){dx,dy,(gain*(128-blocked))>>7};
+}
+
 void flight_prepare(uint32_t ms,flight_input_t input)
 {
     flight_advance(ms,input);
@@ -199,7 +243,7 @@ void flight_prepare(uint32_t ms,flight_input_t input)
         if (!m->overflow) used+=m->start[THD_BANDS];
     }
     airspace_prepare(sim.cam,sim.cam_yaw,sub(sim.pos,world(sim.cam,sim.offset)));
-    hud_prepare(rear);
+    hud_prepare(rear,sunlight());
 }
 
 static void planes(const thd_tile_t *r)
@@ -218,9 +262,7 @@ static void planes(const thd_tile_t *r)
     b.rgb=scratch.samples.rgb[1]+base;
     b.z=scratch.samples.z[1]+base;
     memset(b.z,0,r->h*r->w*2u);
-    thd_draw_band(&mesh,&a,&b);
-    for (int i=0;i<FOES;i++)
-        if (opponents[i].face_count) thd_draw_band(opponents+i,&a,&b);
+    draw_meshes(&a,&b);
     for (int y=0;y<r->h;y++) {
         uint16_t *dst=r->rgb+y*r->stride;
         for (int x=0;x<r->w;x++) {

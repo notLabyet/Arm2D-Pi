@@ -11,6 +11,43 @@
 enum { W=FLIGHT_WIDTH,H=FLIGHT_HEIGHT,STRIDE=W+9 };
 static uint16_t image[H][W],copy[H][STRIDE];
 static int peak;
+static void test_sunlight(void)
+{
+    flight_reset();
+    for (int i=0;i<FOES;i++) sim.enemy[i].wait=100;
+    flight_input_t in={.valid=true};
+    flight_prepare(0,in);
+    lens_source_t start=sunlight();
+    assert(abs(start.dx-136)<5 && abs(start.dy+188)<5);
+    assert(start.gain>0 && start.gain<256);
+    sim.cam=attitude(852+TURN/2,0,0);
+    assert(!sunlight().gain);
+    sim.cam=attitude(852+1700,740,0);
+    assert(!sunlight().gain);
+
+    /* Move the silhouette through the disc at the split between cores.
+     * Both the full scan and the normal band lists must see the same eclipse. */
+    sim.cam_yaw=852;
+    sim.cam=sim.plane=attitude(852,740,0);
+    flight_prepare(0,in);
+    lens_source_t centre=sunlight();
+    assert(!centre.dx && !centre.dy && centre.gain==256);
+    bool partial=false,hidden=false;
+    for (int i=-12;i<=12;i++) {
+        sim.offset.y=i*8;
+        flight_prepare(0,in);
+        int gain=sunlight().gain;
+        assert(gain>=0 && gain<=256 && !mesh.overflow);
+        mesh.overflow=true;
+        assert(sunlight().gain==gain);
+        mesh.overflow=false;
+        partial|=gain>0 && gain<256;
+        hidden|=!gain;
+    }
+    assert(partial && hidden);
+    flight_reset();
+}
+
 static void test_sensor(void)
 {
     uint32_t ms=UINT32_MAX-122u;
@@ -49,6 +86,15 @@ static flight_input_t input(int ms,int mode)
 {
     if (!mode) return (flight_input_t){.boost=ms==2000,.missile=ms==800 || ms==3400,.gun=ms>=1400 && ms<2600};
     if (mode==4 || mode==7) return (flight_input_t){.valid=true};
+    if (mode==8) {
+        /* Six-second climbing turn past the sun. Only stick demands change,
+         * so the normal chase camera follows the bank and levels out. */
+        int t=clamp(ms,0,6000);
+        int bank=t<800 ? -mul(sine(t*TURN/1600),55) :
+                         mul(sine((t-800)*TURN/10400),200);
+        return (flight_input_t){.valid=true,.bank=bank,
+                                .pitch=mul(sine(t*TURN/12000),244)};
+    }
     if (mode==6) return (flight_input_t){.valid=true,.missile=ms==2020 ||
                    (ms>3200 && sim.guided_count==1 && sim.lock==LOCK_TICKS)};
     if (mode==2) return (flight_input_t){.bank=mul(sine(ms*7),256),
@@ -92,6 +138,7 @@ int main(int argc,char **argv)
 #endif
     for (int i=0;i<TURN;i++) assert(sine(i)==-sine(-i));
     test_sensor();
+    test_sunlight();
     flight_reset();
     assert(!flight_draw(NULL,480,0,0,240,240));
     assert(!flight_draw(image,479,0,0,240,240));

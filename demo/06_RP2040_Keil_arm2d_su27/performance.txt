@@ -10,7 +10,7 @@ MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
 Six frames, approximate Thumb instruction count on critical path: 37465816
 Most instructions across both cores, by function: [('thd_draw_band', 27799750), ('airspace_draw', 19530153), ('__aeabi_idivmod', 4261131), ('flight_draw', 3290300), ('plume', 2361430), ('thd_prepare_bands', 2111464), ('project', 1600041), ('rect', 1498807), ('hud_draw', 922255), ('__aeabi_uidivmod', 515288), ('flight_prepare', 250274), ('glyph', 147155)]
 
-After, release build
+After, before lens flare
 su27_250.uf2: 7672 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 10,264 bytes
 MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
      0 ms: prepare 890658, dual draw 4948010, path 5838668, RGB565 exact
@@ -21,3 +21,27 @@ MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
   7000 ms: prepare 930502, dual draw 5852662, path 6783164, RGB565 exact
 Six frames, approximate Thumb instruction count on critical path: 35859797
 Most instructions across both cores, by function: [('thd_draw_band', 26386254), ('airspace_draw', 17706484), ('flight_draw', 3290300), ('thd_prepare_bands', 2997989), ('__aeabi_idivmod', 2792299), ('plume', 2276221), ('project', 1665806), ('rect', 1425270), ('hud_draw', 922255), ('__aeabi_uidivmod', 325841), ('flight_prepare', 250274), ('glyph', 147155)]
+
+Lens flare with per-pixel falloff
+su27_250.uf2: 7687 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 7,832 bytes
+MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
+     0 ms: prepare 893719, dual draw 5126319, path 6020038, RGB565 exact
+   600 ms: prepare 923570, dual draw 5025567, path 5949137, RGB565 exact
+  1800 ms: prepare 687366, dual draw 5050677, path 5738043, RGB565 exact
+  3600 ms: prepare 1446667, dual draw 4747805, path 6194472, RGB565 exact
+  5000 ms: prepare 1473548, dual draw 4506091, path 5979639, RGB565 exact
+  7000 ms: prepare 933365, dual draw 5996710, path 6930075, RGB565 exact
+Six frames, approximate Thumb instruction count on critical path: 36811404
+Most instructions across both cores, by function: [('thd_draw_band', 26387288), ('airspace_draw', 17706484), ('flight_draw', 4536244), ('thd_prepare_bands', 2997989), ('__aeabi_idivmod', 2793032), ('plume', 2276221), ('project', 1665806), ('rect', 1425270), ('hud_draw', 922255), ('__aeabi_uidivmod', 325841), ('flight_prepare', 265647), ('glyph', 147155)]
+
+Lens flare with cached radial profiles, release build
+su27_250.uf2: 7691 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 8,344 bytes
+MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
+     0 ms: prepare 899644, dual draw 5069719, path 5969363, RGB565 exact
+   600 ms: prepare 923562, dual draw 4969529, path 5893091, RGB565 exact
+  1800 ms: prepare 687360, dual draw 4981199, path 5668559, RGB565 exact
+  3600 ms: prepare 1446327, dual draw 4711938, path 6158265, RGB565 exact
+  5000 ms: prepare 1473218, dual draw 4480598, path 5953816, RGB565 exact
+  7000 ms: prepare 933213, dual draw 5958070, path 6891283, RGB565 exact
+Six frames, approximate Thumb instruction count on critical path: 36534377
+Most instructions across both cores, by function: [('thd_draw_band', 26387288), ('airspace_draw', 17706484), ('flight_draw', 4012106), ('thd_prepare_bands', 2997989), ('__aeabi_idivmod', 2793658), ('plume', 2276221), ('project', 1665806), ('rect', 1425270), ('hud_draw', 922255), ('__aeabi_uidivmod', 325911), ('flight_prepare', 213515), ('lens_rays', 150371)]

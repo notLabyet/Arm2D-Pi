@@ -14,9 +14,9 @@
 | :---: | :---: | :---: |
 | ![苏-27 越过海岛，开火拦截敌机](06_RP2040_Keil_arm2d_su27/preview/intercept.gif) | ![后视窗出现追兵，苏-27 急转规避](06_RP2040_Keil_arm2d_su27/preview/counterattack.gif) | ![分别遭导弹和机炮命中时的爆闪、震动和血量变化](06_RP2040_Keil_arm2d_su27/preview/damage.gif) |
 
-| F-15（左）与 F-16（右） | 红外干扰弹 |
-| :---: | :---: |
-| ![固定视角下旋转展示两架敌机](06_RP2040_Keil_arm2d_su27/preview/fighters.gif) | ![第一枚导弹被诱偏，再次锁定后击落敌机](06_RP2040_Keil_arm2d_su27/preview/flares.gif) |
+| 迎光爬升与镜头光晕 | F-15（左）与 F-16（右） | 红外干扰弹 |
+| :---: | :---: | :---: |
+| ![苏-27 爬升转弯，太阳掠过镜头中心，光环随视角移动](06_RP2040_Keil_arm2d_su27/preview/sunlight.gif) | ![固定视角下旋转展示两架敌机](06_RP2040_Keil_arm2d_su27/preview/fighters.gif) | ![第一枚导弹被诱偏，再次锁定后击落敌机](06_RP2040_Keil_arm2d_su27/preview/flares.gif) |
 
 **苏-27 可动舵面**
 

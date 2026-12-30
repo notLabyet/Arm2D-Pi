@@ -24,6 +24,134 @@ static struct {
 static inline int low(int a,int b) { return a<b?a:b; }
 static inline int high(int a,int b) { return a>b?a:b; }
 
+/* Lens reflections lie on the line from the sun through the optical centre.
+ * Their screen-space positions depend on the chase camera, not the airframe.
+ * Prepare once, then both cores read the same small RGB565 addition tables. */
+enum { GOLD, AQUA, COPPER, TINTS };
+typedef struct {
+    int8_t axis;                     /* Q6, +64 at the sun, -64 opposite */
+    uint8_t radius, tint, power;
+    bool ring;
+} reflection_t;
+static const reflection_t optics[]={
+    { 64, 26, GOLD,   23, false },
+    { 38,  5, AQUA,   15, false },
+    { 22,  3, GOLD,   19, false },
+    {-24, 10, COPPER, 12, false },
+    {-36,  4, AQUA,   24, false },
+    {-60,  7, GOLD,   10, false },
+    {-81, 19, AQUA,   12, true  },
+};
+enum { REFLECTIONS=sizeof optics/sizeof *optics };
+static struct {
+    bool visible,initialized;
+    pixel_t pos[REFLECTIONS];
+    int falloff[REFLECTIONS];
+    uint8_t profile[REFLECTIONS][64];
+    uint32_t add[TINTS][33];
+} lens;
+
+static void lens_init(void)
+{
+    /* Squared-distance profiles are constant for the entire flight. */
+    for (int i=0;i<REFLECTIONS;i++) {
+        const reflection_t *a=optics+i;
+        lens.falloff[i]=(64<<12)/(a->radius*a->radius);
+        for (int t=0;t<64;t++) {
+            int f=a->ring ? high(0,64-abs(t-45)*4) : 64-t;
+            lens.profile[i][t]=(uint8_t)((a->power*f*f+2048)>>12);
+        }
+    }
+    lens.initialized=true;
+}
+
+static void lens_prepare(lens_source_t s)
+{
+    lens.visible=s.gain>=4;
+    if (!lens.visible) return;
+    if (!lens.initialized) lens_init();
+    for (int i=0;i<REFLECTIONS;i++) {
+        const reflection_t *a=optics+i;
+        lens.pos[i]=(pixel_t){CX+((s.dx*a->axis)>>7),CY+((s.dy*a->axis)>>7)};
+    }
+    /* Open lanes between B, R and G for independent saturating addition. */
+    static const uint8_t tint[TINTS][3]={{14,23,8},{4,17,11},{12,12,3}};
+    for (int k=0;k<TINTS;k++) for (int i=0;i<=32;i++) {
+        int a=i*s.gain;
+        unsigned red=(tint[k][0]*a+4096)>>13;
+        unsigned green=(tint[k][1]*a+4096)>>13;
+        unsigned blue=(tint[k][2]*a+4096)>>13;
+        lens.add[k][i]=(green<<21)|(red<<11)|blue;
+    }
+}
+
+static inline void expose(uint16_t *dst,uint32_t light)
+{
+    uint32_t p=*dst;
+    uint32_t sum=(((p<<16)|p)&0x07e0f81fu)+light;
+    uint32_t c=sum&0x08010020u;
+    uint32_t saturated=c-((c&0x08000000u)>>6)-((c&0x10020u)>>5);
+    sum=(sum|saturated)&0x07e0f81fu;
+    *dst=(uint16_t)(sum|(sum>>16));
+}
+
+static void lens_reflections(const thd_tile_t *r)
+{
+    for (int i=0;i<REFLECTIONS;i++) {
+        pixel_t p=lens.pos[i];
+        const reflection_t *a=optics+i;
+        int rad=a->radius;
+        int lo=high(r->y,p.y-rad),hi=low(r->y+r->h,p.y+rad+1);
+        if (lo>=hi) continue;
+        int left=high(r->x,p.x-rad),right=low(r->x+r->w,p.x+rad+1);
+        if (left>=right) continue;
+        const uint32_t *rgb=lens.add[a->tint];
+        const uint8_t *profile=lens.profile[i];
+        int inv=lens.falloff[i];
+        for (int y=lo;y<hi;y++) {
+            uint16_t *dst=r->rgb+(y-r->y)*r->stride;
+            int dy=y-p.y;
+            for (int x=left;x<right;x++) {
+                int dx=x-p.x,t=((dx*dx+dy*dy)*inv)>>12;
+                if (t>=64) continue;
+                uint32_t light=rgb[profile[t]];
+                if (light) expose(dst+(x-r->x),light);
+            }
+        }
+    }
+}
+
+/* Keep the short diffraction pass out of the SRAM-resident pixel loop. */
+__attribute__((noinline)) static void lens_rays(const thd_tile_t *r)
+{
+    pixel_t p=lens.pos[0];
+    if (p.x+60<r->x || p.x-60>=r->x+r->w) return;
+    int lo=high(r->y,p.y-27),hi=low(r->y+r->h,p.y+28);
+    for (int y=lo;y<hi;y++) {
+        int dy=abs(y-p.y);
+        uint16_t *dst=r->rgb+(y-r->y)*r->stride;
+        if (dy<=1) {
+            int left=high(r->x,p.x-60),right=low(r->x+r->w,p.x+61);
+            for (int x=left;x<right;x++) {
+                int f=60-abs(x-p.x);
+                int a=(f*f)>>(dy?9:7);
+                expose(dst+(x-r->x),lens.add[GOLD][a]);
+            }
+        }
+        if (dy<=3) continue;
+        int offset=dy*37,frac=offset&63;
+        int a=27-dy;
+        for (int side=-1;side<=1;side+=2) {
+            int x=p.x+side*(offset>>6)-r->x;
+            if ((unsigned)x<(unsigned)r->w)
+                expose(dst+x,lens.add[GOLD][(a*(64-frac))>>6]);
+            x+=side;
+            if ((unsigned)x<(unsigned)r->w)
+                expose(dst+x,lens.add[GOLD][(a*frac)>>6]);
+        }
+    }
+}
+
 static inline uint16_t mix(uint32_t a,uint32_t b,int alpha)
 {
     const uint32_t mask=0x07e0f81fu;
@@ -119,8 +247,9 @@ static void countermeasures(void)
     }
 }
 
-void hud_prepare(const uint16_t *rear)
+void hud_prepare(const uint16_t *rear,lens_source_t sun)
 {
+    lens_prepare(sun);
     hud.rear=rear;
     hud.count=hud.lights=0;
     /* Align the sight with the right-side barrel at a typical gun range. */
@@ -355,6 +484,10 @@ void hud_effects(const thd_tile_t *r)
         }
     }
     if (hud.visible) dot2(r,hud.missile.x,hud.missile.y,WHITE,32);
+    if (lens.visible) {
+        lens_reflections(r);
+        lens_rays(r);
+    }
 }
 /* Fixed-width, optically aligned 3x5 cockpit legends. */
 static const uint8_t digits[][5]={
