@@ -1,0 +1,23 @@
+Before, identical replay and game logic
+su27_250.uf2: 7663 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 17,816 bytes
+MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
+     0 ms: prepare 802016, dual draw 5321951, path 6123967, RGB565 exact
+   600 ms: prepare 827628, dual draw 5219368, path 6046996, RGB565 exact
+  1800 ms: prepare 622530, dual draw 5167669, path 5790199, RGB565 exact
+  3600 ms: prepare 1368130, dual draw 4955872, path 6324002, RGB565 exact
+  5000 ms: prepare 1390541, dual draw 4730468, path 6121009, RGB565 exact
+  7000 ms: prepare 834091, dual draw 6225552, path 7059643, RGB565 exact
+Six frames, approximate Thumb instruction count on critical path: 37465816
+Most instructions across both cores, by function: [('thd_draw_band', 27799750), ('airspace_draw', 19530153), ('__aeabi_idivmod', 4261131), ('flight_draw', 3290300), ('plume', 2361430), ('thd_prepare_bands', 2111464), ('project', 1600041), ('rect', 1498807), ('hud_draw', 922255), ('__aeabi_uidivmod', 515288), ('flight_prepare', 250274), ('glyph', 147155)]
+
+After, release build
+su27_250.uf2: 7672 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 10,264 bytes
+MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
+     0 ms: prepare 890658, dual draw 4948010, path 5838668, RGB565 exact
+   600 ms: prepare 920750, dual draw 4850619, path 5771369, RGB565 exact
+  1800 ms: prepare 684389, dual draw 4839145, path 5523534, RGB565 exact
+  3600 ms: prepare 1443857, dual draw 4620862, path 6064719, RGB565 exact
+  5000 ms: prepare 1470745, dual draw 4407598, path 5878343, RGB565 exact
+  7000 ms: prepare 930502, dual draw 5852662, path 6783164, RGB565 exact
+Six frames, approximate Thumb instruction count on critical path: 35859797
+Most instructions across both cores, by function: [('thd_draw_band', 26386254), ('airspace_draw', 17706484), ('flight_draw', 3290300), ('thd_prepare_bands', 2997989), ('__aeabi_idivmod', 2792299), ('plume', 2276221), ('project', 1665806), ('rect', 1425270), ('hud_draw', 922255), ('__aeabi_uidivmod', 325841), ('flight_prepare', 250274), ('glyph', 147155)]
