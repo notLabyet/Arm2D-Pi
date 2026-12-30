@@ -1,0 +1,9 @@
+project/mdk/Objects*/
+project/mdk/Listings*/
+project/mdk/*.uvguix.*
+project/mdk/*.uvoptx
+project/mdk/*.uf2
+project/mdk/DebugConfig/
+*.log
+__pycache__/
+project/mdk/RTE/Acceleration/*.py
