@@ -41,6 +41,7 @@ static void __on_scene_su27_frame_start(arm_2d_scene_t *ptScene)
     flight_input_t input = flight_motion_read(now);
     input.boost = event == POWER_KEY_BOOST;
     input.gun = power_key_firing();
+    input.power_hold_ms = power_key_shutdown_ms();
     input.missile = event == POWER_KEY_MISSILE;
     ThD_sim_on_frame_start(&this.tRenderer, now - this.wStart, input);
     this.wPrepareUs += time_us_32()-t0;

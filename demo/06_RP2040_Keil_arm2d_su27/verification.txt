@@ -1,4 +1,4 @@
-su27_250.uf2: 7691 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 8,344 bytes
+su27_250.uf2: 7693 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 8,280 bytes
 MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
   250 MHz / 2 ARM context(s): 0 ms, 15 ROIs, RGB565 exact
   250 MHz / 2 ARM context(s): 200 ms, 15 ROIs, RGB565 exact

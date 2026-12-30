@@ -243,7 +243,7 @@ void flight_prepare(uint32_t ms,flight_input_t input)
         if (!m->overflow) used+=m->start[THD_BANDS];
     }
     airspace_prepare(sim.cam,sim.cam_yaw,sub(sim.pos,world(sim.cam,sim.offset)));
-    hud_prepare(rear,sunlight());
+    hud_prepare(rear,sunlight(),input.power_hold_ms);
 }
 
 static void planes(const thd_tile_t *r)

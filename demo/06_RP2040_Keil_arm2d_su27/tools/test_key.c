@@ -11,7 +11,9 @@ static void reset(bool down, uint32_t ms)
     epoch = ms;
     key_down = down;
     usb_boot_requests = 0;
+    keep_high = keep_low = 0;
     power_key_init(epoch);
+    assert(keep_high==1 && keep_low==0 && !power_key_shutdown_ms());
 }
 
 static void poll(unsigned ms, bool down)
@@ -55,13 +57,64 @@ static unsigned second_press_tests(void)
                 edge(second + hold, false);
                 poll(second + hold + 500, false);
                 assert(!power_key_firing() && !usb_boot_requests);
-                expect(hold < 320 ? POWER_KEY_MISSILE :
+                assert(keep_low == (hold >= POWER_OFF_MS));
+                expect(hold >= POWER_OFF_MS ? POWER_KEY_NONE :
+                       hold < 320 ? POWER_KEY_MISSILE :
                        hold < 1000 ? POWER_KEY_MIRROR : POWER_KEY_RECENTER);
                 ++count;
             }
         }
     }
     return count;
+}
+
+static void shutdown_tests(void)
+{
+    reset(true,UINT32_MAX-3700);
+    poll(15000,true);
+    assert(!power_key_shutdown_ms() && !keep_low);
+    edge(15020,false);
+    poll(16200,false);
+    edge(16300,true);
+    poll(21299,true);
+    assert(!power_key_shutdown_ms() && !keep_low);
+    poll(21300,true);
+    assert(power_key_shutdown_ms()==5000 && !keep_low);
+    edge(24299,false);  /* 7999, confirmation after the deadline */
+    assert(!keep_low && !power_key_shutdown_ms());
+
+    for (unsigned lift=0;lift<2;lift++) {
+        reset(false,UINT32_MAX-3000);
+        edge(100,true);
+        poll(8099,true);
+        assert(power_key_shutdown_ms()==7999 && !keep_low);
+        poll(8100+lift*5,!lift);
+        assert(power_key_shutdown_ms()==8000 && keep_low==1);
+        assert(power_key_firing());
+        edge(8300,false);
+        assert(!power_key_shutdown_ms() && !power_key_firing());
+        /* USB can continue running, with the battery latch still low. */
+        edge(9000,true);
+        poll(19000,true);
+        assert(power_key_firing() && !power_key_shutdown_ms());
+        edge(19010,false);
+        edge(20000,true);
+        edge(20060,false);
+        poll(20400,false);
+        expect(POWER_KEY_BOOST);
+        assert(keep_low==1 && keep_high==1 && !usb_boot_requests);
+    }
+    reset(false,0);
+    edge(10,true);
+    poll(8009,false);
+    poll(8011,true); /* A break resets the shutdown timer even within UI debounce. */
+    poll(8032,true);
+    assert(!keep_low && !power_key_shutdown_ms());
+    poll(16010,true);
+    assert(!keep_low && power_key_shutdown_ms()==7999);
+    poll(16011,true);
+    assert(keep_low==1);
+    puts("GP2 OK: cold start, 5 s warning, 7999 cancel, 8000 release, USB, wrap");
 }
 
 static void gun_tests(void)
@@ -199,6 +252,7 @@ static void bootsel_tests(void)
 
 int main(void)
 {
+    shutdown_tests();
     gun_tests();
     tap_tests();
     boot_tests();

@@ -80,6 +80,29 @@ static void compare(int w,int h)
     }
 }
 
+/* Exercise the real HUD on the split between both workers. Keep the flight
+ * state fixed so release must restore the original compass exactly. */
+static void test_power_prompt(void)
+{
+    static const int holds[]={0,4999,5000,6000,7000,7999,8000,0};
+    static uint16_t baseline[30][W];
+    flight_reset();
+    for (unsigned i=0;i<sizeof holds/sizeof *holds;i++) {
+        flight_input_t in={.valid=true,.power_hold_ms=(uint16_t)holds[i]};
+        flight_prepare(0,in);
+        assert(flight_draw(image,2*W,0,0,W,H));
+        compare(120,16);
+        compare(47,23);
+        if (!i) memcpy(baseline,image,sizeof baseline);
+        assert((memcmp(baseline,image,sizeof baseline)==0)==(holds[i]<5000));
+        if (holds[i]>=5000) {
+            int fill=0;
+            for (int x=74;x<166;x++) fill+=image[23][x]==0xfecd;
+            assert(fill==(holds[i]==8000 ? 92 : ((8000-holds[i])*92+2999)/3000));
+        }
+    }
+}
+
 /* The demo motion goes through the same accelerometer calibration and filter.
  * Mode 0 corresponds to an absent sensor, for UF2 verification. */
 static flight_input_t input(int ms,int mode)
@@ -139,6 +162,7 @@ int main(int argc,char **argv)
     for (int i=0;i<TURN;i++) assert(sine(i)==-sine(-i));
     test_sensor();
     test_sunlight();
+    test_power_prompt();
     flight_reset();
     assert(!flight_draw(NULL,480,0,0,240,240));
     assert(!flight_draw(image,479,0,0,240,240));

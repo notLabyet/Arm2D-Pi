@@ -43,6 +43,7 @@ void __disp_adapter0_vres_read_memory(intptr_t obj, void *dst,
 
 int main(void)
 {
+    power_key_init();
     platform_init();
     arm_2d_init();
     disp_adapter0_init();
@@ -56,10 +57,10 @@ int main(void)
 
     while (true) {
         const uint32_t now = get_system_ms();
+        power_key_poll(now);
         if (imu_ready) {
             (void)qmi8658_motion_poll(now);
         }
-        power_key_poll(now);
         disp_adapter0_task();
     }
 }

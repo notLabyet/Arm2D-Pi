@@ -34,14 +34,14 @@ MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
 Six frames, approximate Thumb instruction count on critical path: 36811404
 Most instructions across both cores, by function: [('thd_draw_band', 26387288), ('airspace_draw', 17706484), ('flight_draw', 4536244), ('thd_prepare_bands', 2997989), ('__aeabi_idivmod', 2793032), ('plume', 2276221), ('project', 1665806), ('rect', 1425270), ('hud_draw', 922255), ('__aeabi_uidivmod', 325841), ('flight_prepare', 265647), ('glyph', 147155)]
 
-Lens flare with cached radial profiles, release build
-su27_250.uf2: 7691 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 8,344 bytes
+Lens flare with cached radial profiles and POWER countdown, release build
+su27_250.uf2: 7693 blocks, AXF match, boot2 CRC EE392802, entry 0x10003681, free above SRAM watermark 8,280 bytes
 MADCTL direct; BOOTSEL SRAM, active-low, IRQ and chip-select restore OK
-     0 ms: prepare 899644, dual draw 5069719, path 5969363, RGB565 exact
-   600 ms: prepare 923562, dual draw 4969529, path 5893091, RGB565 exact
-  1800 ms: prepare 687360, dual draw 4981199, path 5668559, RGB565 exact
-  3600 ms: prepare 1446327, dual draw 4711938, path 6158265, RGB565 exact
-  5000 ms: prepare 1473218, dual draw 4480598, path 5953816, RGB565 exact
-  7000 ms: prepare 933213, dual draw 5958070, path 6891283, RGB565 exact
-Six frames, approximate Thumb instruction count on critical path: 36534377
-Most instructions across both cores, by function: [('thd_draw_band', 26387288), ('airspace_draw', 17706484), ('flight_draw', 4012106), ('thd_prepare_bands', 2997989), ('__aeabi_idivmod', 2793658), ('plume', 2276221), ('project', 1665806), ('rect', 1425270), ('hud_draw', 922255), ('__aeabi_uidivmod', 325911), ('flight_prepare', 213515), ('lens_rays', 150371)]
+     0 ms: prepare 899691, dual draw 5073212, path 5972903, RGB565 exact
+   600 ms: prepare 923480, dual draw 4973051, path 5896531, RGB565 exact
+  1800 ms: prepare 687397, dual draw 4985376, path 5672773, RGB565 exact
+  3600 ms: prepare 1446300, dual draw 4713876, path 6160176, RGB565 exact
+  5000 ms: prepare 1473221, dual draw 4482335, path 5955556, RGB565 exact
+  7000 ms: prepare 933241, dual draw 5960909, path 6894150, RGB565 exact
+Six frames, approximate Thumb instruction count on critical path: 36552089
+Most instructions across both cores, by function: [('thd_draw_band', 26387288), ('airspace_draw', 17706484), ('flight_draw', 4034542), ('thd_prepare_bands', 2997989), ('__aeabi_idivmod', 2793658), ('plume', 2276221), ('project', 1665806), ('rect', 1425270), ('hud_draw', 923521), ('__aeabi_uidivmod', 325911), ('flight_prepare', 213283), ('lens_rays', 150371)]

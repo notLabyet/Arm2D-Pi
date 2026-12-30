@@ -22,6 +22,8 @@ static uint32_t s_wReleaseMs, s_wChangedMs, s_wPressedMs;
 static power_key_event_t s_tPending, s_tNext;
 static bool s_bootRaw,s_bootDown;
 static uint32_t s_bootChanged;
+static bool s_bKeepReleased;
+static uint16_t s_hwShutdown;
 
 void power_key_init(uint32_t now_ms)
 {
@@ -37,6 +39,8 @@ void power_key_init(uint32_t now_ms)
     s_tState = s_bPressed ? STARTUP_DOWN : IDLE;
     s_bootRaw=s_bootDown=false;
     s_bootChanged=now_ms;
+    s_bKeepReleased=false;
+    s_hwShutdown=0;
     s_bFiring = s_bFirePending = false;
     s_tPending = s_tNext = POWER_KEY_NONE;
     s_wChangedMs = s_wPressedMs = s_wReleaseMs = now_ms;
@@ -76,17 +80,38 @@ static void released(uint32_t duration)
         /* A threshold crossing can fall entirely between two polls. */
         if (!s_bFiring) s_bFirePending = true;
         s_bFiring = false;
-    } else if (s_tState == SECOND_DOWN) {
+    } else if (s_tState == SECOND_DOWN && s_hwShutdown != POWER_OFF_MS) {
         /* The second press never starts the gun or enters ROM. */
         post_event(duration < DOUBLE_MS ? POWER_KEY_MISSILE :
                    duration < RECENTER_MS ? POWER_KEY_MIRROR : POWER_KEY_RECENTER);
     }
     s_tState = IDLE;
+    s_hwShutdown = 0;
+}
+
+uint16_t power_key_shutdown_ms(void)
+{
+    return s_hwShutdown;
 }
 
 void power_key_poll(uint32_t now_ms)
 {
     bool pressed = !gpio_get(POWER_KEY_PIN);
+    /* Measure one uninterrupted physical press, including its initial debounce.
+     * Check the preceding level first: a release sampled at 7999 ms cancels
+     * even if debounce completes later. Ignore startup and ROM gestures. */
+    if (!s_bKeepReleased && (s_tState==FIRST_DOWN || s_tState==SECOND_DOWN)) {
+        uint32_t down_ms = s_bRawPressed ? now_ms - s_wChangedMs : 0;
+        if (down_ms >= POWER_OFF_MS) {
+            gpio_put(POWER_KEEP_PIN, 0);
+            s_bKeepReleased = true;
+            s_hwShutdown = POWER_OFF_MS;
+            /* POWER itself still supplies the board until release. USB may
+             * continue powering it indefinitely, so never halt the render loop. */
+        } else {
+            s_hwShutdown = pressed && down_ms >= POWER_WARN_MS ? (uint16_t)down_ms : 0;
+        }
+    }
     if (pressed != s_bRawPressed) {
         s_bRawPressed = pressed;
         s_wChangedMs = now_ms;

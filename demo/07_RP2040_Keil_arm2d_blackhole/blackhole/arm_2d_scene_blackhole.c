@@ -9,13 +9,13 @@
 #   define __USER_SCENE_BLACKHOLE_IMPLEMENT__
 #   include "arm_2d_scene_blackhole.h"
 #   include "qmi8658_motion.h"
-#   include "power_key_service.h"
 #   include "../platform/platform.h"
 #   include "pico/platform.h"
 #   define BLACKHOLE_HOT(name) __no_inline_not_in_flash_func(name)
 #else
 #   define BLACKHOLE_HOT(name) name
 #endif
+#include "power_key_service.h"
 #include "flip_rp2040_q16.h"
 #include <stdint.h>
 #include <stdbool.h>
@@ -70,6 +70,7 @@ typedef struct blackhole_state_t {
     uint32_t ray_rng;
     uint16_t ray_emit_ms, captured_rays;
     bool ray_emitting;
+    uint16_t shutdown_ms;
 } blackhole_state_t;
 static blackhole_state_t s_tBlackhole;
 volatile uint32_t g_blackhole_multicore_enabled = 1;
@@ -584,6 +585,71 @@ static void BLACKHOLE_HOT(blackhole_draw_rows)(void *context,int16_t first,
     }
     blackhole_draw_rays(job,first,end);
 }
+/* Clip the small power prompt to each PFB tile. The previous row sweep has
+ * joined both cores, so rays cannot overdraw the countdown. */
+static void prompt_rect(const blackhole_draw_job_t *job, int height,
+                        int x, int y, int w, int h, uint16_t colour)
+{
+    int right=x+w, bottom=y+h;
+    if (x<job->x) x=job->x;
+    if (y<job->y) y=job->y;
+    if (right>job->x+job->width) right=job->x+job->width;
+    if (bottom>job->y+height) bottom=job->y+height;
+    if (right<=x || bottom<=y) return;
+    for (int py=y; py<bottom; ++py) {
+        uint8_t *pixel=job->buffer+(py-job->y)*job->stride+(x-job->x)*2;
+        for (int px=x; px<right; ++px, pixel+=2) {
+            memcpy(pixel,&colour,2);
+        }
+    }
+}
+
+static void blackhole_power_prompt(const blackhole_draw_job_t *job,int height,uint16_t ms)
+{
+    enum { GAP, P, W, R, O, F, E, L, A, S, ONE, TWO, THREE };
+    static const uint8_t glyph[][7]={
+        {0}, {30,17,17,30,16,16,16}, {17,17,17,21,21,21,10},
+        {30,17,17,30,20,18,17}, {14,17,17,17,17,17,14},
+        {31,16,16,30,16,16,16}, {31,16,16,30,16,16,31},
+        {16,16,16,16,16,16,31}, {14,17,17,31,17,17,17},
+        {15,16,16,14,1,1,30}, {4,12,4,4,4,4,14},
+        {14,17,1,2,4,8,31}, {30,1,1,14,1,1,30}
+    };
+    static const uint8_t release[]={R,E,L,E,A,S,E};
+    static const uint8_t countdown[]={P,W,R,GAP,O,F,F,GAP,THREE};
+    enum { LEFT=92, TOP=22, WIDTH=136, HEIGHT=38, BAR_WIDTH=106 };
+    if (ms<POWER_KEY_OFF_HINT_MS || job->y>=TOP+HEIGHT || job->y+height<=TOP ||
+        job->x>=LEFT+WIDTH || job->x+job->width<=LEFT) return;
+
+    const bool done=ms>=POWER_KEY_OFF_HOLD_MS;
+    const uint16_t amber=0xfe05, dark=0x1082, track=0x49c3;
+    const uint8_t *message=done ? release : countdown;
+    const int count=done ? 7 : 9;
+    const int left=BLACKHOLE_W/2-(count*12-2)/2;
+    const int top=TOP+(done ? 12 : 8);
+    prompt_rect(job,height,LEFT+3,TOP,WIDTH-6,HEIGHT,dark);
+    prompt_rect(job,height,LEFT,TOP+3,WIDTH,HEIGHT-6,dark);
+    if (!done) {
+        const unsigned remaining=POWER_KEY_OFF_HOLD_MS-ms;
+        const unsigned duration=POWER_KEY_OFF_HOLD_MS-POWER_KEY_OFF_HINT_MS;
+        const int fill=(int)((remaining*BAR_WIDTH+duration-1)/duration);
+        prompt_rect(job,height,left,TOP+27,BAR_WIDTH,3,track);
+        prompt_rect(job,height,left,TOP+27,fill,3,amber);
+    }
+    for (int i=0;i<count;++i) {
+        unsigned symbol=message[i];
+        if (symbol==THREE) symbol-=(ms-POWER_KEY_OFF_HINT_MS)/1000u;
+        for (int y=0;y<7;++y) {
+            const int py=top+2*y;
+            if (py+2<=job->y || py>=job->y+height) continue;
+            for (int x=0;x<5;++x) {
+                if (glyph[symbol][y] & (16u>>x))
+                    prompt_rect(job,height,left+12*i+2*x,py,2,2,amber);
+            }
+        }
+    }
+}
+
 static bool blackhole_render_roi(int16_t x,int16_t y,int16_t width,int16_t height,
                                uint8_t *buffer,uint32_t stride)
 {
@@ -596,6 +662,8 @@ static bool blackhole_render_roi(int16_t x,int16_t y,int16_t width,int16_t heigh
     else
 #endif
         blackhole_draw_rows(&job,1,height+1,0);
+    if (s_tBlackhole.shutdown_ms)
+        blackhole_power_prompt(&job,height,s_tBlackhole.shutdown_ms);
     return true;
 }
 
@@ -629,6 +697,7 @@ static void __on_scene_blackhole_frame_start(arm_2d_scene_t *ptScene)
     qmi8658_fire_motion_t motion={0};
     (void)qmi8658_motion_get_fire_motion(&motion);
     power_key_snapshot_t key=power_key_get_snapshot();
+    s_tBlackhole.shutdown_ms=key.shutdown_ms;
     uint16_t released=0;
     if(this.wReleaseSequence!=key.release_sequence) {
         this.wReleaseSequence=key.release_sequence;released=key.last_hold_ms;

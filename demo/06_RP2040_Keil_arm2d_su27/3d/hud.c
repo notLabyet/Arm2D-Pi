@@ -3,6 +3,7 @@
  * World effects and telemetry share the same view as the aircraft mesh. */
 #include "hud.h"
 #include "opposition.h"
+#include "../application/power_key.h"
 #include <string.h>
 
 enum { INK=0x10e4, MINT=0xb716, WHITE=0xef7c, RED=0xf269, AMBER=0xfecd,
@@ -18,6 +19,7 @@ static struct {
     streak_t lines[MAX_STREAKS];
     exhaust_t jet[2];
     int count,lights,foreground;
+    uint16_t power_hold_ms;
     flash_t glow[MAX_LIGHTS];
 } hud;
 
@@ -247,8 +249,9 @@ static void countermeasures(void)
     }
 }
 
-void hud_prepare(const uint16_t *rear,lens_source_t sun)
+void hud_prepare(const uint16_t *rear,lens_source_t sun,uint16_t power_hold_ms)
 {
+    hud.power_hold_ms=power_hold_ms;
     lens_prepare(sun);
     hud.rear=rear;
     hud.count=hud.lights=0;
@@ -782,6 +785,22 @@ static void warning(const thd_tile_t *r)
     rect(r,x,y+10,bar,3,c,32);
 }
 
+/* Replace only the compass area. Keep the sight and rear warning unobstructed. */
+__attribute__((noinline)) static void shutdown_prompt(const thd_tile_t *r)
+{
+    int remaining=POWER_OFF_MS-hud.power_hold_ms;
+    const char *text=remaining>0 ? "PWR OFF" : "RELEASE";
+    rect(r,68,4,104,26,INK,31);
+    int x=remaining>0 ? 85 : 93;
+    for (int i=0;text[i];i++,x+=8)
+        if (text[i]!=' ') glyph(r,x,9,text[i]-'A'+10,AMBER,2);
+    if (remaining>0) {
+        number(r,149,9,(remaining+999)/1000,1,WHITE,2);
+        rect(r,74,23,92,3,AMBER,7);
+        rect(r,74,23,(remaining*92+2999)/(POWER_OFF_MS-POWER_WARN_MS),3,AMBER,32);
+    } else rect(r,74,23,92,3,AMBER,32);
+}
+
 void hud_draw(const thd_tile_t *r)
 {
     targets(r);
@@ -796,4 +815,5 @@ void hud_draw(const thd_tile_t *r)
         }
     }
     if (pursuer()>=0 || sim.hit || sim.evaded || sim.down) warning(r);
+    if (hud.power_hold_ms>=POWER_WARN_MS && r->y<30) shutdown_prompt(r);
 }

@@ -11,8 +11,9 @@ static user_scene_su27_t s_tSu27;
 
 int main(void)
 {
+    /* Latch battery power before the clock settling delay and LCD reset. */
+    power_key_init(0);
     platform_init();
-    power_key_init(get_system_ms());
     arm_2d_init();
     disp_adapter0_init();
     (void)qmi8658c_init();

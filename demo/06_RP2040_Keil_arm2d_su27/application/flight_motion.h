@@ -8,6 +8,7 @@ typedef struct {
     int16_t bank, pitch, rudder;
     bool valid, gun;       /* sampled levels */
     bool boost, missile;   /* one-frame events */
+    uint16_t power_hold_ms; /* frame snapshot, zero outside shutdown warning */
 } flight_input_t;
 
 void flight_motion_reset(void);
